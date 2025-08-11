@@ -1,0 +1,444 @@
+# Gera um `index.html` completo (SPA) com login/admin, catálogos (Alfabeto A–Z, Números 0–10, Saudações),
+# imagens (miniaturas de vídeos do YouTube) e links para vídeo-aulas de canais educacionais.
+# O app funciona offline (como catálogo) e abre vídeos em nova aba (online).
+# Tudo salvo em /mnt/data/index.html para download imediato.
+
+html = r"""<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Academia de Libras — Catálogo Interativo</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+  <style>
+    :root{
+      --bg:#0b0f14; --surface:#0e151f; --muted:#8aa0b4; --text:#e6eef7;
+      --primary:#7dd3fc; --primary2:#60a5fa; --accent:#34d399; --danger:#ef4444; --warn:#f59e0b;
+      --border:#1b2636;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;font-family:Inter,system-ui,Segoe UI,Roboto,Arial,sans-serif;background:var(--bg);color:var(--text)}
+    a{color:inherit}
+    .app{display:grid; grid-template-columns: 280px 1fr; min-height:100vh}
+    .sidebar{background:linear-gradient(180deg,#0f1722 0%, #0a1018 100%); border-right:1px solid var(--border); padding:16px; position:sticky; top:0; height:100vh; overflow:auto}
+    .logo{font-weight:800; letter-spacing:.5px; display:flex; align-items:center; gap:10px; margin-bottom:14px}
+    .logo span{display:inline-flex; align-items:center; justify-content:center; width:28px; height:28px; border-radius:8px; background:linear-gradient(135deg,var(--primary),var(--primary2)); color:#061826; font-weight:900}
+    .badge{padding:6px 10px;border:1px solid #1f2b3a;background:#0d131b;border-radius:999px;color:var(--muted);font-size:12px}
+    .menu button{display:flex;align-items:center;gap:10px;padding:10px 12px;margin:6px 0;border-radius:10px;color:#cfe5fb;text-decoration:none;border:1px solid transparent;background:transparent;cursor:pointer;width:100%; text-align:left}
+    .menu button.active{background:#0c1521;border:1px solid #1e2b45}
+    .content{padding:18px}
+    .grid{display:grid; grid-template-columns: 1fr; gap:16px}
+    @media(min-width:1000px){ .grid{grid-template-columns: 1.1fr .9fr} }
+    .card{background:linear-gradient(180deg,#0e151f 0%, #0a1018 100%); border:1px solid var(--border); border-radius:18px; box-shadow: 0 10px 30px rgba(0,0,0,.35)}
+    .hd{padding:16px 16px 0}
+    .bd{padding:16px}
+    .pill{padding:6px 10px;background:#0a121c;border:1px solid #1a2332;border-radius:12px;font-size:13px;color:#b4cbe1;display:inline-flex; gap:6px; align-items:center}
+    .row{display:flex;gap:10px;flex-wrap:wrap}
+    .levels{display:flex; gap:8px; flex-wrap:wrap}
+    .levels button{padding:8px 10px; border-radius:999px; border:1px solid #22324a; background:#0c1422; color:#b9d2eb; cursor:pointer}
+    .levels button.active{background:linear-gradient(90deg,#7dd3fc,#60a5fa); color:#06213a; border-color:transparent; font-weight:800}
+    .list{display:grid; grid-template-columns: repeat(auto-fill, minmax(220px,1fr)); gap:14px}
+    .tile{border:1px solid #1b2740; background:#0f1726; border-radius:14px; overflow:hidden; display:flex; flex-direction:column}
+    .thumb{aspect-ratio: 16/9; background:#0b111a; display:flex; align-items:center; justify-content:center; overflow:hidden}
+    .thumb img{width:100%; height:100%; object-fit:cover}
+    .tile .meta{padding:10px 12px; display:flex; flex-direction:column; gap:6px}
+    .title{font-weight:700}
+    .muted{color:#9fb4c7; font-size:14px}
+    .tag{font-size:12px; color:#9fc5f5; border:1px solid #21406e; padding:2px 8px; border-radius:999px}
+    .actions{display:flex; gap:8px}
+    .btn{appearance:none;border:none;border-radius:10px;padding:8px 10px;background:#0d1626;color:#d9e7f5;font-weight:700;border:1px solid #22334f;cursor:pointer}
+    .btn.primary{background:linear-gradient(90deg, var(--primary), var(--primary2)); color:#082137; border-color:transparent}
+    .btn.ghost{background:#0d141f;color:#b5d1ea;border:1px solid #1e2d46}
+    .btn.small{padding:6px 8px;font-size:12px}
+    .search{display:flex; gap:8px; align-items:center}
+    input,select{padding:10px 12px;border-radius:10px;border:1px solid #1c2a40;background:#0a1321;color:#dfefff}
+    .rightbar{display:grid; gap:12px}
+    .kbd{border:1px solid #1f2a3d;background:#0d1727;border-radius:8px;padding:2px 6px;font-size:12px;color:#b6c9df}
+    .login-wrap{max-width:440px; margin:10vh auto; padding:24px}
+  </style>
+</head>
+<body>
+<div id="app"></div>
+
+<script>
+// ---------- DATASETS (vídeos + miniaturas) ----------
+// Fontes de vídeo abertas (IFES CEFOR e canais educativos no YouTube)
+// Thumbnails: https://img.youtube.com/vi/<ID>/hqdefault.jpg
+
+const VID = {
+  ALFABETO: [
+    // IFES CEFOR (alfabeto completo)
+    {title:"Alfabeto em Libras (IFES/CEFOR)", id:"JpFOhTsxyQE", by:"IFES CEFOR"},
+    // Série Hugo Ensina (Hand Talk)
+    {title:"#HugoEnsina01 — Alfabeto", id:"0CjU7Mz8rSU", by:"Hand Talk"},
+    // Tutorial completo
+    {title:"Alphabet in Libras (Complete)", id:"sntDyFlilGE", by:"Academia de Libras"}
+  ],
+  NUMEROS: [
+    {title:"Números em Libras 0–10", id:"rpuaHaEjn8Q", by:"Canal Educacional"},
+    {title:"Números 0–9 (infantil)", id:"LkeQqKjxMLc", by:"Infantix"}
+  ],
+  SAUDACOES: [
+    {title:"Saudações em Libras (IFES/CEFOR)", id:"IfWxlBxIw1E", by:"IFES CEFOR"},
+    {title:"Saudações — Hugo Ensina", id:"0dqiG_o-y_4", by:"Hand Talk"}
+  ]
+};
+
+// Mapeia letras A–Z com vídeos e thumbs estáveis
+const ALFABETO = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("").map((ch, i)=>{
+  const v = VID.ALFABETO[i % VID.ALFABETO.length];
+  return {
+    id: "alf-"+ch,
+    level: "iniciante",
+    category: "Alfabeto",
+    title: "Letra " + ch,
+    description: "Forme a letra " + ch + " na datilologia (alfabeto manual) da Libras. Observe a posição do polegar, orientação da palma e dedos.",
+    tips: ["Mantenha o punho relaxado", "Evite tensão nos dedos", "Olhe para o interlocutor"],
+    img: "https://img.youtube.com/vi/"+v.id+"/hqdefault.jpg",
+    video: "https://www.youtube.com/watch?v="+v.id
+  };
+});
+
+// Números 0–10
+const NUMEROS = Array.from({length:11}, (_,n)=>{
+  const v = VID.NUMEROS[n % VID.NUMEROS.length];
+  return {
+    id: "num-"+n,
+    level: "iniciante",
+    category: "Números",
+    title: "Número "+n,
+    description: "Representação manual do número "+n+" em Libras. Observe configuração de mão e movimento.",
+    tips: ["Pratique sequência 0→10", "Atenção à orientação da palma"],
+    img: "https://img.youtube.com/vi/"+v.id+"/hqdefault.jpg",
+    video: "https://www.youtube.com/watch?v="+v.id
+  };
+});
+
+// Saudações principais
+const SAUDACOES = [
+  {key:"Olá", desc:"Mão aberta em leve aceno.", tips:["Movimento curto","Expressão amigável"], vid: VID.SAUDACOES[0]},
+  {key:"Bom dia", desc:"Mão saindo da boca para frente.", tips:["Movimento suave"], vid: VID.SAUDACOES[0]},
+  {key:"Boa tarde", desc:"Varia conforme região; gesto de cumprimento à tarde.", tips:["Expressão facial adequada"], vid: VID.SAUDACOES[0]},
+  {key:"Boa noite", desc:"Encerramento do dia; gesto de saudação.", tips:["Movimento contido"], vid: VID.SAUDACOES[0]},
+  {key:"Tudo bem?", desc:"Pergunta com expressão facial interrogativa.", tips:["Sobrancelhas levemente erguidas"], vid: VID.SAUDACOES[1]},
+  {key:"Por favor", desc:"Palma no peito em movimento circular.", tips:["Movimento curto e claro"], vid: VID.SAUDACOES[1]},
+  {key:"Obrigado(a)", desc:"Mão no queixo indo para frente.", tips:["Mantenha o olhar no interlocutor"], vid: VID.SAUDACOES[1]}
+].map((s,i)=> ({
+  id: "saud-"+i,
+  level: "iniciante",
+  category: "Saudações",
+  title: s.key,
+  description: s.desc,
+  tips: s.tips,
+  img: "https://img.youtube.com/vi/"+s.vid.id+"/hqdefault.jpg",
+  video: "https://www.youtube.com/watch?v="+s.vid.id
+}));
+
+// Banco inicial
+const CONTENT = [...ALFABETO, ...NUMEROS, ...SAUDACOES];
+
+// ---------- STATE / STORAGE ----------
+const DB = {
+  load(key, fallback){ try{ return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch(e){ return fallback } },
+  save(key, val){ localStorage.setItem(key, JSON.stringify(val)); }
+};
+
+const state = {
+  user: null,
+  view: 'login', // 'login'|'home'|'lesson'|'admin_users'
+  levelFilter: 'iniciante',
+  q: '',
+  lessons: [],
+  users: []
+};
+
+function initData(){
+  // Seed admin
+  const users = DB.load('lms_users', []);
+  if(users.length === 0){
+    users.push({ id: crypto.randomUUID(), name:'Administrador', email:'admin@academia', pass:'123456', role:'admin', active:true });
+    DB.save('lms_users', users);
+  }
+  state.users = users;
+
+  // Seed content if empty
+  const lessons = DB.load('lms_content', []);
+  if(lessons.length === 0){
+    DB.save('lms_content', CONTENT);
+  }
+  state.lessons = DB.load('lms_content', []);
+
+  const s = DB.load('lms_session', null);
+  if(s){ state.user = s; state.view='home'; }
+}
+
+function saveUsers(){ DB.save('lms_users', state.users); }
+function saveLessons(){ DB.save('lms_content', state.lessons); }
+
+// ---------- AUTH ----------
+function login(email, pass){
+  const u = state.users.find(x=>x.email.toLowerCase()===email.toLowerCase().trim() && x.pass===pass.trim());
+  if(!u) return {ok:false, msg:'Credenciais inválidas.'};
+  if(!u.active) return {ok:false, msg:'Acesso ainda não liberado.'};
+  state.user = { id:u.id, name:u.name, email:u.email, role:u.role };
+  DB.save('lms_session', state.user);
+  return {ok:true};
+}
+function logout(){ state.user=null; localStorage.removeItem('lms_session'); route('login'); }
+
+// ---------- ROUTER ----------
+function route(view, params={}){
+  state.view = view;
+  if(view==='lesson' && params.id){
+    state.current = state.lessons.find(x=>x.id===params.id) || null;
+  }
+  render();
+}
+
+// ---------- HELPERS ----------
+const $ = (sel, el=document)=> el.querySelector(sel);
+const $$ = (sel, el=document)=> [...el.querySelectorAll(sel)];
+function labelLevel(l){ return l==='iniciante'?'Iniciante':'Intermediário/Avançado'; }
+function filtered(){
+  const q = state.q.toLowerCase();
+  return state.lessons
+    .filter(l=>l.level===state.levelFilter)
+    .filter(l=> !q || l.title.toLowerCase().includes(q) || l.category.toLowerCase().includes(q))
+    .sort((a,b)=> a.category.localeCompare(b.category) || a.title.localeCompare(b.title));
+}
+function thumbOf(videoUrl){
+  const id = (videoUrl.split('v=')[1]||'').split('&')[0];
+  return "https://img.youtube.com/vi/"+id+"/hqdefault.jpg";
+}
+
+// ---------- UI ----------
+function Sidebar(){
+  const u = state.user;
+  const admin = u?.role==='admin' ? `
+  <div class="badge" style="margin-top:12px">Admin</div>
+  <div class="menu">
+    <button onclick="route('admin_users')" id="m_users">👥 Alunos</button>
+  </div>` : '';
+  return `
+  <aside class="sidebar">
+    <div class="logo"><span>🤟</span> Academia de Libras</div>
+    <div class="badge">Navegação</div>
+    <div class="menu" style="margin-top:6px">
+      <button onclick="route('home')" id="m_home">🏠 Início</button>
+      <button onclick="route('profile')" id="m_profile">🙍 Perfil</button>
+      <button onclick="logout()">🚪 Sair</button>
+    </div>
+    ${admin}
+    <div class="badge" style="margin-top:12px">Filtros</div>
+    <div class="levels" id="lvlBtns" style="margin-top:8px">
+      <button data-l="iniciante">Iniciante</button>
+    </div>
+    <div class="search" style="margin-top:10px">
+      <input id="q" placeholder="Buscar por título ou categoria" value="${state.q}"/>
+    </div>
+  </aside>`;
+}
+
+function Home(){
+  const items = filtered().map(Tile).join('') || `<div class="muted">Nenhum item encontrado.</div>`;
+  return `
+  <main class="content">
+    <div class="card">
+      <div class="hd">
+        <div class="row" style="align-items:center">
+          <h2 style="margin:0">Plano de estudo — <span class="muted">${labelLevel(state.levelFilter)}</span></h2>
+          <span class="pill">Itens: ${filtered().length}</span>
+        </div>
+        <p class="muted" style="margin-top:8px">Clique em um cartão para abrir a lição. Use <span class="kbd">Buscar</span> para filtrar por palavra. As imagens são miniaturas dos vídeos-aula.</p>
+      </div>
+      <div class="bd">
+        <div class="list" id="list">${items}</div>
+      </div>
+    </div>
+  </main>`;
+}
+
+function Tile(l){
+  return `<div class="tile">
+    <div class="thumb"><img src="${l.img}" alt="${l.title}" onerror="this.src='https://placehold.co/640x360?text=LIBRAS'"/></div>
+    <div class="meta">
+      <div class="title">${l.title}</div>
+      <div class="muted">${l.category} • ${labelLevel(l.level)}</div>
+      <div class="actions">
+        <button class="btn primary" onclick="route('lesson',{id:'${l.id}'})">Abrir</button>
+        <a class="btn ghost" href="${l.video}" target="_blank" rel="noopener">Assistir vídeo-aula</a>
+      </div>
+    </div>
+  </div>`;
+}
+
+function Lesson(){
+  const l = state.current;
+  if(!l) return `<main class="content"><div class="muted">Lição não encontrada.</div></main>`;
+  return `
+  <main class="content">
+    <div class="grid">
+      <div class="card">
+        <div class="hd"><h2 style="margin:0">${l.title}</h2><div class="row" style="margin-top:6px"><span class="tag">${l.category}</span><span class="tag">${labelLevel(l.level)}</span></div></div>
+        <div class="bd" style="display:grid; grid-template-columns:1fr; gap:12px">
+          <div class="thumb"><img src="${l.img}" alt="${l.title}" onerror="this.src='https://placehold.co/640x360?text=LIBRAS'"/></div>
+          <div class="card"><div class="bd"><strong>Descrição</strong><p class="muted" style="margin:6px 0 0">${l.description}</p></div></div>
+          <div class="card"><div class="bd"><strong>Dicas</strong><ul class="muted" style="margin:6px 0 0">${(l.tips||[]).map(x=>`<li>${x}</li>`).join('')}</ul></div></div>
+          <div class="row">
+            <a class="btn primary" href="${l.video}" target="_blank" rel="noopener">▶️ Assistir vídeo-aula</a>
+            <button class="btn" onclick="prev()">⏮️ Anterior</button>
+            <button class="btn" onclick="next()">⏭️ Próxima</button>
+          </div>
+        </div>
+      </div>
+      <div class="rightbar">
+        <div class="card"><div class="bd">
+          <strong>Progresso</strong>
+          <div class="row" style="margin-top:8px">
+            <button class="btn" onclick="done('${l.id}')">✔️ Concluída</button>
+            <button class="btn ghost" onclick="fav('${l.id}')">🔖 Favoritar</button>
+          </div>
+          <p id="statusMsg" class="muted" style="margin-top:8px"></p>
+        </div></div>
+      </div>
+    </div>
+  </main>`;
+}
+
+// Admin
+function AdminUsers(){
+  const rows = state.users.map(u=>`
+    <div class="tile" style="flex-direction:row; align-items:center">
+      <div class="meta" style="flex:1">
+        <div class="title">${u.name} <span class="muted">(${u.email})</span></div>
+        <div class="muted">Papel: ${u.role==='admin'?'Admin':'Aluno'} • Status: ${u.active?'Ativo':'Pendente'}</div>
+      </div>
+      <div class="actions" style="padding:10px">
+        <button class="btn ghost" onclick="toggleActive('${u.id}')">${u.active?'Suspender':'Ativar'}</button>
+        <button class="btn ghost" onclick="resetPass('${u.id}')">Resetar senha</button>
+        <button class="btn" style="border-color:#6b1f1f;color:#ffb1b1" onclick="removeUser('${u.id}')">Remover</button>
+      </div>
+    </div>
+  `).join('');
+
+  return `<main class="content">
+    <div class="card"><div class="bd">
+      <h2 style="margin:0">Gerenciar alunos</h2>
+      <p class="muted">Somente você (admin) cadastra e libera acesso.</p>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:10px">
+        <div><input id="uName" placeholder="Nome"/></div>
+        <div><input id="uEmail" placeholder="E-mail (login)"/></div>
+        <div><input id="uPass" placeholder="Senha inicial"/></div>
+        <div>
+          <select id="uRole">
+            <option value="student">Aluno</option>
+            <option value="admin">Administrador</option>
+          </select>
+        </div>
+      </div>
+      <div class="row" style="margin-top:10px">
+        <button class="btn primary" onclick="createUser()">➕ Cadastrar</button>
+      </div>
+      <div class="bd" style="padding:0; margin-top:10px">
+        ${rows}
+      </div>
+    </div></div>
+  </main>`;
+}
+
+function Profile(){
+  const u = state.user;
+  return `<main class="content">
+    <div class="card"><div class="bd">
+      <h2 style="margin:0">Meu perfil</h2>
+      <div class="row" style="margin-top:10px">
+        <input id="pName" value="${u.name}"/>
+        <input id="pEmail" value="${u.email}" disabled/>
+        <input id="pPass" placeholder="Nova senha (opcional)"/>
+        <button class="btn primary" onclick="saveProfile()">Salvar</button>
+      </div>
+    </div></div>
+  </main>`;
+}
+
+function LoginView(){
+  return `<div class="login-wrap card">
+    <div class="bd">
+      <div class="logo" style="margin-bottom:10px"><span>🤟</span> <div>Academia de Libras</div></div>
+      <p class="muted">Acesso restrito. <b>Somente o admin</b> cadastra/altera alunos.</p>
+      <div class="row" style="margin-top:12px"><input id="lEmail" placeholder="E-mail" value="admin@academia"/><input id="lPass" type="password" value="123456"/></div>
+      <div class="row" style="margin-top:10px"><button class="btn primary" onclick="doLogin()">Entrar</button></div>
+      <p class="muted" style="margin-top:8px">Dica: altere a senha do admin em <b>Perfil</b>.</p>
+    </div>
+  </div>`;
+}
+
+// ---------- ACTIONS ----------
+function doLogin(){ const res = login($('#lEmail').value, $('#lPass').value); if(!res.ok){ alert(res.msg); return; } route('home'); }
+function done(id){ const k='done_'+state.user.id; const v=DB.load(k,[]); if(!v.includes(id)) v.push(id); DB.save(k,v); showStatus(id); }
+function fav(id){ const k='fav_'+state.user.id; const v=DB.load(k,[]); if(!v.includes(id)) v.push(id); DB.save(k,v); showStatus(id); }
+function showStatus(id){
+  if(!$('#statusMsg')) return;
+  const done = DB.load('done_'+state.user.id,[]); const fav = DB.load('fav_'+state.user.id,[]);
+  const msgs=[]; if(done.includes(id)) msgs.push('✅ Concluída'); if(fav.includes(id)) msgs.push('🔖 Favorita');
+  $('#statusMsg').textContent = msgs.join(' • ');
+}
+function prev(){
+  const list = filtered(); const i = list.findIndex(x=>x.id===state.current.id);
+  if(i>0) route('lesson',{id:list[i-1].id});
+}
+function next(){
+  const list = filtered(); const i = list.findIndex(x=>x.id===state.current.id);
+  if(i<list.length-1) route('lesson',{id:list[i+1].id});
+}
+// Admin users
+function createUser(){
+  const name=$('#uName').value.trim(), email=$('#uEmail').value.trim(), pass=$('#uPass').value.trim(), role=$('#uRole').value;
+  if(!name||!email||!pass){ alert('Preencha nome, e-mail e senha.'); return; }
+  if(state.users.some(u=>u.email.toLowerCase()===email.toLowerCase())){ alert('Já existe usuário com este e-mail.'); return; }
+  state.users.push({ id: crypto.randomUUID(), name, email, pass, role, active:true });
+  saveUsers(); render();
+}
+function toggleActive(id){ const u=state.users.find(x=>x.id===id); if(!u) return; u.active=!u.active; saveUsers(); render(); }
+function resetPass(id){ const u=state.users.find(x=>x.id===id); if(!u) return; const np=prompt('Nova senha para '+u.email); if(!np) return; u.pass=np; saveUsers(); render(); }
+function removeUser(id){ if(!confirm('Remover usuário?')) return; state.users = state.users.filter(u=>u.id!==id); saveUsers(); render(); }
+function saveProfile(){ const u=state.users.find(x=>x.id===state.user.id); if(!u) return; const n=$('#pName').value.trim(), p=$('#pPass').value.trim(); if(n) {u.name=n; state.user.name=n;} if(p){u.pass=p;} saveUsers(); DB.save('lms_session', state.user); alert('Perfil atualizado.'); }
+
+// ---------- RENDER ----------
+function SidebarActivate(){
+  $$('#lvlBtns button').forEach(b=>{
+    if(b.dataset.l === state.levelFilter) b.classList.add('active');
+    b.addEventListener('click', ()=>{ state.levelFilter=b.dataset.l; render(); });
+  });
+  if($('#q')) $('#q').addEventListener('input', (e)=>{ state.q=e.target.value; $('#list').innerHTML = filtered().map(Tile).join(''); });
+  if($('#m_home') && state.view==='home') $('#m_home').classList.add('active');
+  if($('#m_profile') && state.view==='profile') $('#m_profile').classList.add('active');
+  if($('#m_users') && state.view==='admin_users') $('#m_users').classList.add('active');
+}
+function render(){
+  const root = document.getElementById('app');
+  if(!state.user){ root.innerHTML = LoginView(); return; }
+  const main = state.view==='home' ? Home() :
+               state.view==='lesson' ? Lesson() :
+               state.view==='admin_users' ? AdminUsers() :
+               state.view==='profile' ? Profile() : Home();
+  root.innerHTML = `<div class="app">${Sidebar()}${main}</div>`;
+  SidebarActivate();
+  if(state.view==='lesson' && state.current){ showStatus(state.current.id); }
+}
+
+// ---------- BOOT ----------
+initData();
+render();
+</script>
+</body>
+</html>
+"""
+
+path = "/mnt/data/index.html"
+with open(path, "w", encoding="utf-8") as f:
+    f.write(html)
+
+path
